@@ -71,7 +71,7 @@ export default function NotificationScreen({ route, navigation }) {
           <View
             key={idx}
             style={{
-              backgroundColor: '#ffeaea',
+              backgroundColor: '#d7d4d4ff',
               padding: 12,
               borderRadius: 10,
               marginBottom: 10,
@@ -82,7 +82,7 @@ export default function NotificationScreen({ route, navigation }) {
               elevation: 4,
             }}
           >
-            <Text style={{ color: '#0c1247', fontSize: 15 }}>
+            <Text style={{ color: '#e81515ff', fontSize: 15 }}>
               {note.message}
             </Text>
             <Text style={{ color: '#555', fontSize: 12, marginTop: 4 }}>
