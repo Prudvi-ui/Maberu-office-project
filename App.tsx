@@ -251,16 +251,18 @@ import {
   Alert,
   PermissionsAndroid,
   StatusBar,
+  Platform,
 } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
-import Toast, { BaseToast, ErrorToast } from "react-native-toast-message";
+import Toast from "react-native-toast-message";
 import { MenuProvider } from "react-native-popup-menu";
 import { Provider } from "react-redux";
 import { store } from "./Asserts/redux/store";
 import messaging from "@react-native-firebase/messaging";
+import notifee from "@notifee/react-native";
 
-// ---------------- YOUR EXISTING SCREENS ----------------
+// ---------------- YOUR SCREENS ----------------
 import Splash from "./Asserts/Screens/Splash";
 import Login from "./Asserts/Screens/Login";
 import Clients from "./Asserts/Screens/Clients";
@@ -311,66 +313,76 @@ import Ssldetails from "./Asserts/Screens/Ssldetails";
 import Referralhome from "./Asserts/Screens/Referralhome";
 import Referralprofile from "./Asserts/Screens/Referralprofile";
 
-// Redux screens
+// Redux
 import Home from "./Asserts/Screens/rescreens/Home";
 import product from "./Asserts/Screens/rescreens/Product";
 import cart from "./Asserts/Screens/rescreens/cart";
 
 const Stack = createStackNavigator();
 
-// ---------------- FIREBASE PUSH NOTIFICATION LOGIC ----------------
+/* -----------------------------------------------------------
+   🔔 FIREBASE + NOTIFEE HOOK
+----------------------------------------------------------- */
 function useFirebaseNotifications() {
-  const requestPermission = async () => {
-    try {
-      const result = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
-      );
-
-      if (result === PermissionsAndroid.RESULTS.GRANTED) {
-        requestToken();
-      } else {
-        Alert.alert("Permission Denied");
-      }
-    } catch (error) {
-      console.log(error);
-    }
+  // Create Android Notification Channel
+  const createChannel = async () => {
+    await notifee.createChannel({
+      id: "default",
+      name: "Default Notifications",
+      importance: 4,
+    });
   };
 
-  const requestToken = async () => {
+  // Ask Notification Permission
+  const requestPermission = async () => {
     try {
-      await messaging().registerDeviceForRemoteMessages();
+      if (Platform.OS === "android") {
+        const result = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+        );
+
+        if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+          Alert.alert("Permission Denied");
+          return;
+        }
+      }
+
       const token = await messaging().getToken();
       console.log("🔥 FCM Token:", token);
     } catch (error) {
-      console.log(error);
+      console.log("Permission Error:", error);
     }
   };
 
   useEffect(() => {
+    createChannel();
     requestPermission();
   }, []);
 
-  // Foreground notifications
+  // Foreground Notifications
   useEffect(() => {
     const unsubscribe = messaging().onMessage(async (remoteMessage) => {
-      Alert.alert(
-        "📩 New Notification",
-        JSON.stringify(remoteMessage.notification)
-      );
+      await notifee.displayNotification({
+        title: remoteMessage.notification?.title,
+        body: remoteMessage.notification?.body,
+        android: {
+          channelId: "default",
+          pressAction: { id: "default" },
+        },
+      });
     });
 
     return unsubscribe;
   }, []);
 }
 
-// ---------------- MAIN APP WITH NAVIGATION ----------------
+/* -----------------------------------------------------------
+   MAIN NAVIGATION
+----------------------------------------------------------- */
 function MainApp() {
   return (
     <NavigationContainer>
-      <Stack.Navigator
-        initialRouteName="Splash"
-        screenOptions={{ headerShown: false }}
-      >
+      <Stack.Navigator initialRouteName="Splash" screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Splash" component={Splash} />
         <Stack.Screen name="Login" component={Login} />
         <Stack.Screen name="Clients" component={Clients} />
@@ -382,6 +394,7 @@ function MainApp() {
         <Stack.Screen name="Notification" component={Notification} />
         <Stack.Screen name="SingleClient" component={SingleClient} />
         <Stack.Screen name="SingleEmployee" component={SingleEmployee} />
+        <Stack.Screen name="MarketingList" component={MarketingList} />
 
         {/* Projects */}
         <Stack.Screen name="ActiveProjects" component={ActiveProjects} />
@@ -396,14 +409,14 @@ function MainApp() {
         <Stack.Screen name="WActive" component={WActive} />
         <Stack.Screen name="WPast" component={WPast} />
 
-        {/* Employee & Category */}
+        {/* Employee */}
         <Stack.Screen name="Employees" component={Employees} />
         <Stack.Screen name="Employeecategories" component={Employeecategories} />
         <Stack.Screen name="Epmprofile" component={Epmprofile} />
         <Stack.Screen name="Employeeattendance" component={Employeeattendance} />
         <Stack.Screen name="Leaverequest" component={Leaverequest} />
 
-        {/* Other */}
+        {/* Others */}
         <Stack.Screen name="Projects" component={Projects} />
         <Stack.Screen name="Emptasks" component={Emptasks} />
         <Stack.Screen name="holiday" component={holiday} />
@@ -437,9 +450,10 @@ function MainApp() {
   );
 }
 
-// ---------------- APP WRAPPER (Firebase + MainApp) ----------------
+/* -----------------------------------------------------------
+   ROOT APP
+----------------------------------------------------------- */
 export default function App() {
-  /** Initialize Firebase Push Notification Logic */
   useFirebaseNotifications();
 
   return (
